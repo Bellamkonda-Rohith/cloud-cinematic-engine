@@ -1,4 +1,4 @@
-"""Overcast HDRI lighting sky, bounded 0.0018 Principled Volume haze, and Blender Compositor."""
+"""Overcast HDRI sky, fast Cycles Mist-pass atmospheric haze, and Blender Compositor."""
 
 from __future__ import annotations
 
@@ -12,13 +12,31 @@ DL_DIR = Path("assets/downloaded")
 
 
 def _setup_compositor() -> None:
-    """Add Glare (FOG_GLOW), Color Balance, and subtle Lens Distortion in Blender Compositor."""
+    """Use Cycles Mist pass for fast distance haze + Glare (FOG_GLOW) + Color Balance + Lens."""
     scene = bpy.context.scene
+    scene.view_layers[0].use_pass_mist = True
+    scene.world.mist_settings.use_mist = True
+    scene.world.mist_settings.start = 45.0
+    scene.world.mist_settings.depth = 420.0
+    scene.world.mist_settings.falloff = "QUADRATIC"
+
     scene.use_nodes = True
     nt = scene.node_tree
     nt.nodes.clear()
 
     rl = nt.nodes.new("CompositorNodeRLayers")
+
+    # Distance-based cool-blue atmospheric haze (zero volume raymarching overhead!)
+    mist_mul = nt.nodes.new("CompositorNodeMath")
+    mist_mul.operation = "MULTIPLY"
+    mist_mul.inputs[1].default_value = 0.72
+    mist_mix = nt.nodes.new("CompositorNodeMixRGB")
+    mist_mix.blend_type = "MIX"
+    mist_mix.inputs[2].default_value = (0.58, 0.67, 0.75, 1.0)
+    nt.links.new(rl.outputs["Mist"], mist_mul.inputs[0])
+    nt.links.new(mist_mul.outputs["Value"], mist_mix.inputs["Fac"])
+    nt.links.new(rl.outputs["Image"], mist_mix.inputs[1])
+
     glare = nt.nodes.new("CompositorNodeGlare")
     glare.glare_type = "FOG_GLOW"
     glare.quality = "MEDIUM"
@@ -28,9 +46,9 @@ def _setup_compositor() -> None:
 
     cb = nt.nodes.new("CompositorNodeColorBalance")
     cb.correction_method = "LIFT_GAMMA_GAIN"
-    cb.lift = (0.96, 0.99, 1.03)   # Cool atmospheric shadows
+    cb.lift = (0.96, 0.99, 1.03)
     cb.gamma = (1.0, 1.0, 1.0)
-    cb.gain = (1.03, 1.01, 0.97)   # Neutral-warm sunlit highlights
+    cb.gain = (1.03, 1.01, 0.97)
 
     lens = nt.nodes.new("CompositorNodeLensdist")
     if "Distortion" in lens.inputs:
@@ -42,14 +60,14 @@ def _setup_compositor() -> None:
 
     comp = nt.nodes.new("CompositorNodeComposite")
 
-    nt.links.new(rl.outputs["Image"], glare.inputs["Image"])
+    nt.links.new(mist_mix.outputs["Image"], glare.inputs["Image"])
     nt.links.new(glare.outputs["Image"], cb.inputs["Image"])
     nt.links.new(cb.outputs["Image"], lens.inputs["Image"])
     nt.links.new(lens.outputs["Image"], comp.inputs["Image"])
 
 
 def setup_atmosphere(scene_cfg: dict[str, Any], collection: bpy.types.Collection) -> dict[str, Any]:
-    """Configure CC0 overcast HDRI sky, low-density 0.0018 volume haze, and compositor."""
+    """Configure CC0 overcast HDRI sky, Mist-pass atmospheric depth, and compositor."""
     world = bpy.context.scene.world or bpy.data.worlds.new("OvercastWorld")
     bpy.context.scene.world = world
     world.use_nodes = True
@@ -77,29 +95,5 @@ def setup_atmosphere(scene_cfg: dict[str, Any], collection: bpy.types.Collection
         nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
 
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
-
-    # Bounded atmospheric volume box (density 0.0018, Anisotropy 0.65, cool-blue tint)
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 100.0))
-    fog_box = bpy.context.active_object
-    fog_box.name = "City_AtmosphericVolume"
-    fog_box.scale = (1100.0, 1100.0, 220.0)
-    if fog_box.name not in collection.objects:
-        for col in list(fog_box.users_collection):
-            col.objects.unlink(fog_box)
-        collection.objects.link(fog_box)
-
-    m_fog = bpy.data.materials.new(name="Mat_AtmosphericVolume")
-    m_fog.use_nodes = True
-    fnt = m_fog.node_tree
-    fnt.nodes.clear()
-
-    f_out = fnt.nodes.new("ShaderNodeOutputMaterial")
-    pvol = fnt.nodes.new("ShaderNodeVolumePrincipled")
-    pvol.inputs["Color"].default_value = (0.76, 0.84, 0.92, 1.0)
-    pvol.inputs["Density"].default_value = 0.0018
-    pvol.inputs["Anisotropy"].default_value = 0.65
-    fnt.links.new(pvol.outputs["Volume"], f_out.inputs["Volume"])
-    fog_box.data.materials.append(m_fog)
-
     _setup_compositor()
-    return {"fog_box": fog_box, "fog_mapping": None}
+    return {"fog_box": None, "fog_mapping": None}

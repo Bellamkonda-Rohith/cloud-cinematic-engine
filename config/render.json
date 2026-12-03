@@ -10,9 +10,9 @@
       "width": 640,
       "height": 360,
       "fps": 12,
-      "duration_sec": 5,
-      "samples": 48,
-      "batch_size": 15,
+      "duration_sec": 3,
+      "samples": 24,
+      "batch_size": 12,
       "output_mp4": "output/lost_civilization_2099_preview.mp4"
     },
     "STANDARD": {
