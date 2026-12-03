@@ -85,21 +85,20 @@ def configure_render_settings(render_cfg: dict, profile_name: str, engine_overri
     if hasattr(scene, "cycles"):
         scene.cycles.samples = samples
         scene.cycles.use_adaptive_sampling = True
-        scene.cycles.adaptive_threshold = 0.06
+        scene.cycles.adaptive_threshold = 0.08
         scene.cycles.use_denoising = True
-        scene.cycles.max_bounces = 6
-        scene.cycles.diffuse_bounces = 2
+        scene.cycles.max_bounces = 3
+        scene.cycles.diffuse_bounces = 1
         scene.cycles.glossy_bounces = 2
-        scene.cycles.transmission_bounces = 4
-        scene.cycles.transparent_max_bounces = 6
+        scene.cycles.transmission_bounces = 2
+        scene.cycles.transparent_max_bounces = 3
         scene.cycles.volume_bounces = 0
-        # Detect OPTIX/CUDA GPU in Cycles if available, else CPU
+        # Detect CUDA/OPTIX GPU in Cycles if available, else CPU
         prefs = bpy.context.preferences.addons.get("cycles")
         use_gpu = False
-        active_compute = "CPU"
         if prefs:
             cprefs = prefs.preferences
-            for compute_type in ("OPTIX", "CUDA", "HIP"):
+            for compute_type in ("CUDA", "OPTIX", "HIP"):
                 try:
                     cprefs.compute_device_type = compute_type
                     cprefs.get_devices()
@@ -109,14 +108,13 @@ def configure_render_settings(render_cfg: dict, profile_name: str, engine_overri
                             d.use = True
                         scene.cycles.device = "GPU"
                         use_gpu = True
-                        active_compute = compute_type
                         break
                 except Exception:
                     continue
         if not use_gpu:
             scene.cycles.device = "CPU"
         if hasattr(scene.cycles, "denoiser"):
-            scene.cycles.denoiser = "OPTIX" if active_compute == "OPTIX" else "OPENIMAGEDENOISE"
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
         if hasattr(scene.cycles, "denoising_input_passes"):
             scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
 

@@ -191,11 +191,11 @@ def populate_vegetation(
         collection.objects.link(obj)
         tree_objects.append(obj)
 
-    # 1. Rooftop Forests
-    t_min = int(veg_cfg["rooftop_trees_min"]) + 2
-    t_max = int(veg_cfg["rooftop_trees_max"]) + 2
+    # 1. Rooftop Forests (dense on canyon-facing towers, lighter on outer ring for fast GPU sync)
     for t in towers:
-        for k in range(rng.randint(t_min, t_max)):
+        is_canyon = abs(t["x"]) < 55.0
+        count = rng.randint(2, 4) if is_canyon else rng.randint(1, 2)
+        for k in range(count):
             s = rng.uniform(0.85, 1.45)
             spawn_tree(
                 f"RoofTree_{t['id']}_{k}",
@@ -205,10 +205,12 @@ def populate_vegetation(
                 (0.0, 0.0, rng.uniform(0.0, math.tau)),
             )
 
-    # 2. Bushes & saplings sprouting through broken windows
+    # 2. Bushes & saplings sprouting through broken windows on canyon towers
     for t in towers:
-        for b_idx, (bx, by, bz, nx, ny) in enumerate(t.get("broken_bays", [])[:8]):
-            s = rng.uniform(0.42, 0.70)
+        if abs(t["x"]) >= 55.0:
+            continue
+        for b_idx, (bx, by, bz, nx, ny) in enumerate(t.get("broken_bays", [])[:5]):
+            s = rng.uniform(0.45, 0.72)
             spawn_tree(
                 f"WinBush_{t['id']}_{b_idx}",
                 archetypes[(b_idx + 1) % 3],
@@ -218,12 +220,12 @@ def populate_vegetation(
             )
 
     # 3. Ground & Median Jungle Trees
-    for c in range(int(veg_cfg["ground_jungle_clusters"])):
+    for c in range(min(36, int(veg_cfg["ground_jungle_clusters"]))):
         s = rng.uniform(1.15, 2.2)
         spawn_tree(
             f"JungleTree_{c}",
             archetypes[c % 3],
-            (rng.uniform(-110.0, 110.0), rng.uniform(-140.0, 140.0), 0.0),
+            (rng.uniform(-65.0, 65.0), rng.uniform(-130.0, 130.0), 0.0),
             (s, s, s * rng.uniform(0.95, 1.3)),
             (0.0, 0.0, rng.uniform(0.0, math.tau)),
         )

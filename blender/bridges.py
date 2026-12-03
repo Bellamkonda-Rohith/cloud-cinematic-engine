@@ -102,7 +102,7 @@ def populate_bridges(
     for t1 in left_towers:
         for t2 in right_towers:
             dist = math.hypot(t1["x"] - t2["x"], t1["y"] - t2["y"])
-            if 34.0 <= dist <= 78.0 and min(t1["height"], t2["height"]) > min_h + 10.0:
+            if 34.0 <= dist <= 96.0 and min(t1["height"], t2["height"]) > min_h + 10.0:
                 pairs.append((t1, t2))
 
     pairs.sort(key=lambda pair: abs(pair[0]["y"] + pair[1]["y"]))
