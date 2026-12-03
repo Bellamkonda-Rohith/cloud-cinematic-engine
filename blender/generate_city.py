@@ -61,6 +61,14 @@ def configure_render_settings(render_cfg: dict, profile_name: str, engine_overri
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
 
+    # Cinematic tone mapping & exposure (prevents flat grey output)
+    scene.view_settings.view_transform = "Filmic"
+    try:
+        scene.view_settings.look = "Medium High Contrast"
+    except Exception:
+        pass
+    scene.view_settings.exposure = 0.45
+
     # Ensure Cycles addon is enabled so CYCLES engine & CUDA GPU settings are always configurable
     try:
         bpy.ops.preferences.addon_enable(module="cycles")
