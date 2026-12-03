@@ -61,10 +61,16 @@ def configure_render_settings(render_cfg: dict, profile_name: str, engine_overri
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
 
+    # Ensure Cycles addon is enabled so CYCLES engine & CUDA GPU settings are always configurable
+    try:
+        bpy.ops.preferences.addon_enable(module="cycles")
+    except Exception:
+        pass
+
     engine = _select_render_engine(engine_override or render_cfg.get("prefer_engine", "AUTO"))
     samples = int(prof["samples"])
 
-    if engine in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
+    if hasattr(scene, "eevee"):
         if hasattr(scene.eevee, "taa_render_samples"):
             scene.eevee.taa_render_samples = samples
         if hasattr(scene.eevee, "use_gtao"):
@@ -73,17 +79,23 @@ def configure_render_settings(render_cfg: dict, profile_name: str, engine_overri
             scene.eevee.use_volumetric_lights = True
         if hasattr(scene.eevee, "volumetric_samples"):
             scene.eevee.volumetric_samples = 24
-    elif engine == "CYCLES":
-        scene.cycles.samples = max(12, min(samples, 24))
+
+    if hasattr(scene, "cycles"):
+        scene.cycles.samples = max(8, min(samples, 24))
+        scene.cycles.use_adaptive_sampling = True
+        scene.cycles.adaptive_threshold = 0.05
         scene.cycles.use_denoising = True
-        scene.cycles.max_bounces = 4
-        scene.cycles.volume_bounces = 1
+        scene.cycles.max_bounces = 3
+        scene.cycles.diffuse_bounces = 1
+        scene.cycles.glossy_bounces = 1
+        scene.cycles.volume_bounces = 0
+        scene.cycles.volume_step_rate = 2.5
         # Detect CUDA/OPTIX GPU in Cycles if available, else CPU
         prefs = bpy.context.preferences.addons.get("cycles")
         use_gpu = False
         if prefs:
             cprefs = prefs.preferences
-            for compute_type in ("OPTIX", "CUDA", "HIP"):
+            for compute_type in ("CUDA", "OPTIX", "HIP"):
                 try:
                     cprefs.compute_device_type = compute_type
                     cprefs.get_devices()
