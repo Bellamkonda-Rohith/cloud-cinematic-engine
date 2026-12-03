@@ -26,7 +26,7 @@ def _build_blender_cmd(blender_bin: str, hw: dict[str, Any], engine: str, args_l
         if not hw["has_gpu"]:
             env.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
         cmd = [hw["xvfb_bin"], "-a", "-s", "-screen 0 1280x720x24", blender_bin]
-    cmd.extend(["-b", *args_list])
+    cmd.extend(["-b", "--python-exit-code", "1", *args_list])
     return cmd, env
 
 

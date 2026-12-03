@@ -33,8 +33,12 @@ def _setup_compositor() -> None:
     cb.gain = (1.03, 1.01, 0.97)   # Neutral-warm sunlit highlights
 
     lens = nt.nodes.new("CompositorNodeLensdist")
-    lens.inputs["Distort"].default_value = -0.008
-    lens.inputs["Dispersion"].default_value = 0.004
+    if "Distortion" in lens.inputs:
+        lens.inputs["Distortion"].default_value = -0.008
+    elif "Distort" in lens.inputs:
+        lens.inputs["Distort"].default_value = -0.008
+    if "Dispersion" in lens.inputs:
+        lens.inputs["Dispersion"].default_value = 0.004
 
     comp = nt.nodes.new("CompositorNodeComposite")
 
