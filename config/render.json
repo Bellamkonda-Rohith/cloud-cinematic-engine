@@ -1,0 +1,37 @@
+{
+  "default_profile": "PREVIEW",
+  "prefer_engine": "AUTO",
+  "retry_attempts": 2,
+  "checkpoint_file": "output/render_state.json",
+  "frames_dir": "output/frames",
+  "blend_file": "output/lost_civilization_2099.blend",
+  "profiles": {
+    "PREVIEW": {
+      "width": 640,
+      "height": 360,
+      "fps": 12,
+      "duration_sec": 5,
+      "samples": 16,
+      "batch_size": 15,
+      "output_mp4": "output/lost_civilization_2099_preview.mp4"
+    },
+    "STANDARD": {
+      "width": 1280,
+      "height": 720,
+      "fps": 15,
+      "duration_sec": 10,
+      "samples": 24,
+      "batch_size": 25,
+      "output_mp4": "output/lost_civilization_2099_standard.mp4"
+    },
+    "FINAL": {
+      "width": 1920,
+      "height": 1080,
+      "fps": 24,
+      "duration_sec": 30,
+      "samples": 48,
+      "batch_size": 24,
+      "output_mp4": "output/lost_civilization_2099_final.mp4"
+    }
+  }
+}

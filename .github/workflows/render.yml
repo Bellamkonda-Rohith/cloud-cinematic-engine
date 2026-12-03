@@ -1,0 +1,61 @@
+name: Cloud Preview & Production Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Render profile (PREVIEW, STANDARD, FINAL)
+        required: false
+        default: PREVIEW
+
+jobs:
+  cloud-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Cache Blender 4.0.2 Linux binary
+        uses: actions/cache@v4
+        with:
+          path: blender_install
+          key: blender-4.0.2-linux-x64
+
+      - name: Set up cloud environment (Blender + FFmpeg + Xvfb)
+        run: python scripts/setup_cloud.py
+
+      - name: Detect hardware & select engine
+        run: python scripts/detect_hardware.py
+
+      - name: Render 3D frames in checkpointed batches
+        run: python scripts/render_frames.py --profile "${{ github.event.inputs.profile || 'PREVIEW' }}" --resume
+
+      - name: Assemble MP4 with FFmpeg
+        run: python scripts/assemble_video.py --profile "${{ github.event.inputs.profile || 'PREVIEW' }}"
+
+      - name: Validate MP4 playback & inter-frame motion
+        run: |
+          OUT_MP4=$(python -c "import json; c=json.load(open('config/render.json')); print(c['profiles']['${{ github.event.inputs.profile || 'PREVIEW' }}']['output_mp4'])")
+          python scripts/validate_output.py --video "$OUT_MP4" --profile "${{ github.event.inputs.profile || 'PREVIEW' }}"
+
+      - name: Upload rendered MP4 & validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-cinematic-${{ github.event.inputs.profile || 'PREVIEW' }}
+          path: |
+            output/*.mp4
+            output/validation_report.json
+            output/hardware_report.json
+            output/render_state.json

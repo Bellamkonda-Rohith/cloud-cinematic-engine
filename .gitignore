@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+output/*.mp4
+output/*.blend
+output/*.blend1
+output/*.json
+output/frames/
+!output/.gitkeep
+blender_install/
+*.tar.xz
+.DS_Store

@@ -1,0 +1,5 @@
+# Local / CI lightweight dependencies (Blender runs its own bundled Python)
+pytest>=7.4.0
+numpy>=1.24.0
+Pillow>=10.0.0
+nbformat>=5.9.0

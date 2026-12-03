@@ -1,0 +1,74 @@
+{
+  "title": "THE LOST CIVILIZATION — 2099",
+  "seed": 2099,
+  "city": {
+    "grid_x": 7,
+    "grid_y": 7,
+    "block_size": 26.0,
+    "street_width": 16.0,
+    "avenue_half_width": 18.0,
+    "min_height": 38.0,
+    "max_height": 135.0,
+    "ruin_ratio": 0.45,
+    "windows_per_floor": 6,
+    "floor_height": 4.2
+  },
+  "vegetation": {
+    "rooftop_trees_min": 2,
+    "rooftop_trees_max": 5,
+    "ground_jungle_clusters": 55,
+    "wind_strength": 1.0
+  },
+  "vines": {
+    "strands_per_ruined_tower": 6,
+    "min_length": 14.0,
+    "max_length": 48.0,
+    "sway_amplitude": 0.35
+  },
+  "bridges": {
+    "count": 10,
+    "min_height": 28.0,
+    "sag": 2.4,
+    "broken_ratio": 0.35
+  },
+  "atmosphere": {
+    "fog_density": 0.011,
+    "fog_anisotropy": 0.45,
+    "fog_drift_speed": 1.4,
+    "sky_overcast": 0.85,
+    "sun_elevation_deg": 24.0,
+    "sun_azimuth_deg": 132.0
+  },
+  "birds": {
+    "count": 16,
+    "flock_speed": 14.0,
+    "flap_hz": 2.8
+  },
+  "shots": [
+    {
+      "name": "aerial_sweep",
+      "weight": 0.22,
+      "description": "Slow aerial camera movement across the abandoned futuristic city"
+    },
+    {
+      "name": "canyon_flythrough",
+      "weight": 0.25,
+      "description": "Camera flying between ruined skyscrapers and suspended bridges through fog"
+    },
+    {
+      "name": "vine_closeup",
+      "weight": 0.18,
+      "description": "Close-up tracking shot of hanging vines and rooftop trees swaying in wind"
+    },
+    {
+      "name": "rooftop_birds",
+      "weight": 0.15,
+      "description": "Mid-altitude shot with animated birds crossing overgrown towers"
+    },
+    {
+      "name": "final_panorama",
+      "weight": 0.20,
+      "description": "Dramatic final wide-angle city shot pulling back over the 2099 skyline"
+    }
+  ]
+}

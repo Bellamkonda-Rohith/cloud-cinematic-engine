@@ -1,0 +1,48 @@
+{
+  "project": "CLOUD CINEMATIC ENGINE - THE LOST CIVILIZATION 2099",
+  "generation_mode": "100% procedural (zero external paid or copyrighted assets)",
+  "assets": [
+    {
+      "id": "proc_skyscraper_modular",
+      "type": "procedural_mesh",
+      "generator": "blender/buildings.py",
+      "license": "CC0 / Original Procedural Code",
+      "notes": "Futuristic tiered towers, recessed procedural window arrays, cracked parapets, and ruined spires"
+    },
+    {
+      "id": "proc_jungle_trees",
+      "type": "procedural_mesh_instanced",
+      "generator": "blender/vegetation.py",
+      "license": "CC0 / Original Procedural Code",
+      "notes": "Instanced trunks and multi-lobe foliage canopies with wind sway animation"
+    },
+    {
+      "id": "proc_hanging_vines",
+      "type": "procedural_curve_and_leaves",
+      "generator": "blender/vines.py",
+      "license": "CC0 / Original Procedural Code",
+      "notes": "Catenary and vertical hanging vine curves with instanced leaf clusters"
+    },
+    {
+      "id": "proc_suspended_bridges",
+      "type": "procedural_mesh",
+      "generator": "blender/bridges.py",
+      "license": "CC0 / Original Procedural Code",
+      "notes": "Catenary skybridges, suspension cables, and snapped deck segments"
+    },
+    {
+      "id": "proc_overcast_atmosphere",
+      "type": "procedural_shader_volume",
+      "generator": "blender/atmosphere.py",
+      "license": "CC0 / Original Procedural Code",
+      "notes": "Nishita/procedural overcast sky + animated drifting volumetric fog box"
+    },
+    {
+      "id": "proc_birds",
+      "type": "procedural_animated_mesh",
+      "generator": "blender/animation.py",
+      "license": "CC0 / Original Procedural Code",
+      "notes": "Animated flapping bird silhouettes flying across the city canyon"
+    }
+  ]
+}
