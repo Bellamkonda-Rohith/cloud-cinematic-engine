@@ -8,6 +8,7 @@ output/*.blend1
 output/*.json
 output/frames/
 !output/.gitkeep
+assets/downloaded/
 blender_install/
 *.tar.xz
 .DS_Store

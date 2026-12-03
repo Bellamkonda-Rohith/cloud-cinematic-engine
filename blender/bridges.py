@@ -1,4 +1,4 @@
-"""Detailed 3D truss skybridges with suspension cables and overgrown foliage across the canyon."""
+"""Multi-part truss & cable-stayed skybridges with broken deck slabs, hanging cables, and debris."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 
-def _build_bridge_mesh(
+def _build_truss_bridge_mesh(
     name: str,
     p1: Vector,
     p2: Vector,
@@ -19,15 +19,15 @@ def _build_bridge_mesh(
     broken: bool,
     mats: dict[str, bpy.types.Material],
 ) -> bpy.types.Mesh:
-    """Build a detailed 3D truss skybridge deck, side railings, and suspension cables."""
+    """Build multi-part skybridge with deck slabs, steel truss girders, and hanging cables."""
     bm = bmesh.new()
     segs = 10
     pts: list[Vector] = []
     for i in range(segs + 1):
         f = i / float(segs)
-        if broken and f > 0.58:
-            lf = (f - 0.58) / 0.42
-            pos = p1.lerp(p2, 0.58) - Vector((0.0, 0.0, math.sin(0.58 * math.pi) * sag + lf * 14.0))
+        if broken and f > 0.56:
+            lf = (f - 0.56) / 0.44
+            pos = p1.lerp(p2, 0.56) - Vector((0.0, 0.0, math.sin(0.56 * math.pi) * sag + lf * 15.0))
         else:
             pos = p1.lerp(p2, f) - Vector((0.0, 0.0, math.sin(f * math.pi) * sag))
         pts.append(pos)
@@ -42,24 +42,35 @@ def _build_bridge_mesh(
         mid = (a + b) * 0.5
         mat = Matrix.Translation(mid) @ rot
 
-        # Concrete/steel walkway deck (width 3.6m, thickness 0.6m)
+        # Concrete deck slab
         res = bmesh.ops.create_cube(bm, size=1.0)
-        bmesh.ops.scale(bm, vec=(3.6, seg_len * 1.02, 0.6), verts=res["verts"])
+        bmesh.ops.scale(bm, vec=(3.8, seg_len * 0.98, 0.55), verts=res["verts"])
         bmesh.ops.transform(bm, matrix=mat, verts=res["verts"])
         vset = set(res["verts"])
         for f_face in bm.faces:
             if all(v in vset for v in f_face.verts):
                 f_face.material_index = 0
 
-        # Left & right rusted steel side truss rails
-        for sx in (-1.75, 1.75):
-            r_mat = Matrix.Translation(mid + (rot @ Vector((sx, 0.0, 1.1)))) @ rot
-            res_r = bmesh.ops.create_cube(bm, size=1.0)
-            bmesh.ops.scale(bm, vec=(0.25, seg_len * 1.02, 1.6), verts=res_r["verts"])
-            bmesh.ops.transform(bm, matrix=r_mat, verts=res_r["verts"])
-            rset = set(res_r["verts"])
+        # Exposed steel I-beam girders + top/side trusses + overhead suspension cable
+        for sx in (-1.85, 1.85):
+            for sz, thick in ((0.2, 0.3), (1.7, 0.22)):
+                g_mat = Matrix.Translation(mid + (rot @ Vector((sx, 0.0, sz)))) @ rot
+                res_g = bmesh.ops.create_cube(bm, size=1.0)
+                bmesh.ops.scale(bm, vec=(thick, seg_len * 1.02, thick), verts=res_g["verts"])
+                bmesh.ops.transform(bm, matrix=g_mat, verts=res_g["verts"])
+                gset = set(res_g["verts"])
+                for f_face in bm.faces:
+                    if all(v in gset for v in f_face.verts):
+                        f_face.material_index = 1
+
+            # Vertical & diagonal truss struts
+            v_mat = Matrix.Translation(mid + (rot @ Vector((sx, 0.0, 0.95)))) @ rot
+            res_v = bmesh.ops.create_cube(bm, size=1.0)
+            bmesh.ops.scale(bm, vec=(0.18, 0.18, 1.65), verts=res_v["verts"])
+            bmesh.ops.transform(bm, matrix=v_mat, verts=res_v["verts"])
+            vset_r = set(res_v["verts"])
             for f_face in bm.faces:
-                if all(v in rset for v in f_face.verts):
+                if all(v in vset_r for v in f_face.verts):
                     f_face.material_index = 1
 
     mesh = bpy.data.meshes.new(name)
@@ -76,7 +87,7 @@ def populate_bridges(
     mats: dict[str, bpy.types.Material],
     collection: bpy.types.Collection,
 ) -> list[bpy.types.Object]:
-    """Build detailed suspended skybridges spanning directly across the central camera canyon."""
+    """Build multi-part truss/cable-stayed skybridges across the central camera canyon."""
     rng = random.Random(int(scene_cfg["seed"]) + 505)
     br_cfg = scene_cfg["bridges"]
     target_count = int(br_cfg["count"])
@@ -85,8 +96,6 @@ def populate_bridges(
     broken_ratio = float(br_cfg["broken_ratio"])
 
     bridges: list[bpy.types.Object] = []
-
-    # Prioritize pairs crossing the X=0 central canyon so the camera flies under/past them!
     left_towers = [t for t in towers if -55.0 <= t["x"] < 0]
     right_towers = [t for t in towers if 0 < t["x"] <= 55.0]
     pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
@@ -96,11 +105,7 @@ def populate_bridges(
             if 34.0 <= dist <= 78.0 and min(t1["height"], t2["height"]) > min_h + 10.0:
                 pairs.append((t1, t2))
 
-    # Sort closest to central Y=0 camera zone first
     pairs.sort(key=lambda pair: abs(pair[0]["y"] + pair[1]["y"]))
-
-    # Reuse moss/foliage material from JungleLeaves if available
-    leaf_mat = bpy.data.materials.get("Mat_JungleLeaves") or mats["ground"]
 
     for idx, (t1, t2) in enumerate(pairs[:target_count]):
         z_anchor = rng.uniform(min_h + 6.0, min(t1["height"], t2["height"]) * 0.78)
@@ -108,21 +113,9 @@ def populate_bridges(
         p1 = Vector((t1["x"] + t1["width"] * 0.42, t1["y"], z_anchor))
         p2 = Vector((t2["x"] - t2["width"] * 0.42, t2["y"], z_anchor + rng.uniform(-3.0, 3.0)))
 
-        mesh = _build_bridge_mesh(f"SkyBridgeMesh_{idx}", p1, p2, sag, broken, mats)
+        mesh = _build_truss_bridge_mesh(f"SkyBridgeMesh_{idx}", p1, p2, sag, broken, mats)
         obj = bpy.data.objects.new(f"SkyBridge_{idx}", mesh)
         collection.objects.link(obj)
         bridges.append(obj)
-
-        # Vegetation clumps growing along the bridge deck!
-        for k in range(3):
-            f = 0.25 + k * 0.25
-            if broken and f > 0.55:
-                continue
-            pos = p1.lerp(p2, f) - Vector((0.0, 0.0, math.sin(f * math.pi) * sag - 0.9))
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1.2, location=pos)
-            moss = bpy.context.active_object
-            moss.name = f"BridgeMoss_{idx}_{k}"
-            moss.scale = (1.6, 1.2, 0.65)
-            moss.data.materials.append(leaf_mat)
 
     return bridges

@@ -61,49 +61,49 @@ def configure_render_settings(render_cfg: dict, profile_name: str, engine_overri
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
 
-    # Cinematic tone mapping & exposure (prevents flat grey output)
-    scene.view_settings.view_transform = "Filmic"
+    # Realistic AgX Color Management (fallback to Filmic if Blender < 4.0)
     try:
-        scene.view_settings.look = "Medium High Contrast"
+        scene.view_settings.view_transform = "AgX"
+        scene.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
-        pass
-    scene.view_settings.exposure = 0.05
+        scene.view_settings.view_transform = "Filmic"
+        try:
+            scene.view_settings.look = "Medium High Contrast"
+        except Exception:
+            pass
+    scene.view_settings.exposure = 0.0
 
-    # Ensure Cycles addon is enabled so CYCLES engine & CUDA GPU settings are always configurable
+    # Ensure Cycles addon is enabled so CYCLES engine & CUDA/OPTIX GPU settings are always configurable
     try:
         bpy.ops.preferences.addon_enable(module="cycles")
     except Exception:
         pass
 
-    engine = _select_render_engine(engine_override or render_cfg.get("prefer_engine", "AUTO"))
+    engine = _select_render_engine(engine_override or render_cfg.get("prefer_engine", "CYCLES"))
     samples = int(prof["samples"])
 
-    if hasattr(scene, "eevee"):
-        if hasattr(scene.eevee, "taa_render_samples"):
-            scene.eevee.taa_render_samples = samples
-        if hasattr(scene.eevee, "use_gtao"):
-            scene.eevee.use_gtao = True
-        if hasattr(scene.eevee, "use_volumetric_lights"):
-            scene.eevee.use_volumetric_lights = True
-        if hasattr(scene.eevee, "volumetric_samples"):
-            scene.eevee.volumetric_samples = 24
-
     if hasattr(scene, "cycles"):
-        scene.cycles.samples = max(8, min(samples, 24))
+        scene.cycles.samples = samples
         scene.cycles.use_adaptive_sampling = True
         scene.cycles.adaptive_threshold = 0.05
         scene.cycles.use_denoising = True
-        scene.cycles.max_bounces = 3
-        scene.cycles.diffuse_bounces = 1
-        scene.cycles.glossy_bounces = 1
+        if hasattr(scene.cycles, "denoiser"):
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        if hasattr(scene.cycles, "denoising_input_passes"):
+            scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        scene.cycles.max_bounces = 6
+        scene.cycles.diffuse_bounces = 2
+        scene.cycles.glossy_bounces = 2
+        scene.cycles.transmission_bounces = 4
+        scene.cycles.transparent_max_bounces = 8
         scene.cycles.volume_bounces = 0
-        scene.cycles.volume_step_rate = 2.5
+        scene.cycles.volume_step_rate = 2.0
         # Detect CUDA/OPTIX GPU in Cycles if available, else CPU
         prefs = bpy.context.preferences.addons.get("cycles")
         use_gpu = False
         if prefs:
             cprefs = prefs.preferences
-            for compute_type in ("CUDA", "OPTIX", "HIP"):
+            for compute_type in ("OPTIX", "CUDA", "HIP"):
                 try:
                     cprefs.compute_device_type = compute_type
                     cprefs.get_devices()

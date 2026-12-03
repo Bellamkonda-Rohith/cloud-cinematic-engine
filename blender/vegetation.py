@@ -1,159 +1,164 @@
-"""Realistic branching trees, leaf-cluster sprays, rooftop forests, and window-sprouting greenery."""
+"""3 branching tree prototypes with Bark PBR + Geometry Nodes alpha leaf-card canopies."""
 
 from __future__ import annotations
 
 import math
 import random
+from pathlib import Path
 from typing import Any
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
+from vines import get_or_create_leaf_card_object
 
-def _create_tree_materials() -> tuple[bpy.types.Material, bpy.types.Material]:
-    m_bark = bpy.data.materials.new(name="Mat_TreeBark")
-    m_bark.use_nodes = True
-    nt = m_bark.node_tree
+
+DL_DIR = Path("assets/downloaded")
+
+
+def _create_bark_material() -> bpy.types.Material:
+    mat = bpy.data.materials.new(name="Mat_TreeBark")
+    mat.use_nodes = True
+    nt = mat.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 6.0
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.09, 0.06, 0.04, 1.0)
-    ramp.color_ramp.elements[1].color = (0.18, 0.14, 0.10, 1.0)
-    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
-    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (1.5, 1.5, 1.5)
+    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+
+    col_path = next((p for ext in ("jpg", "png") if (p := DL_DIR / "bark" / f"color.{ext}").exists()), None)
+    norm_path = next((p for ext in ("jpg", "png") if (p := DL_DIR / "bark" / f"normal.{ext}").exists()), None)
+
+    if col_path:
+        tex_c = nt.nodes.new("ShaderNodeTexImage")
+        tex_c.image = bpy.data.images.load(str(col_path.resolve()), check_existing=True)
+        tex_c.projection = "BOX"
+        tex_c.projection_blend = 0.25
+        nt.links.new(mapping.outputs["Vector"], tex_c.inputs["Vector"])
+        nt.links.new(tex_c.outputs["Color"], bsdf.inputs["Base Color"])
+    else:
+        bsdf.inputs["Base Color"].default_value = (0.11, 0.08, 0.05, 1.0)
+
+    if norm_path:
+        tex_n = nt.nodes.new("ShaderNodeTexImage")
+        img_n = bpy.data.images.load(str(norm_path.resolve()), check_existing=True)
+        img_n.colorspace_settings.name = "Non-Color"
+        tex_n.image = img_n
+        tex_n.projection = "BOX"
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(mapping.outputs["Vector"], tex_n.inputs["Vector"])
+        nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
     bsdf.inputs["Roughness"].default_value = 0.90
-
-    m_leaf = bpy.data.materials.new(name="Mat_JungleLeaves")
-    m_leaf.use_nodes = True
-    nt = m_leaf.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 4.5
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.04, 0.15, 0.04, 1.0)
-    e_mid = ramp.color_ramp.elements.new(0.5)
-    e_mid.color = (0.10, 0.28, 0.07, 1.0)
-    ramp.color_ramp.elements[2].color = (0.19, 0.36, 0.10, 1.0)
-    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
-    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.52
-    return m_bark, m_leaf
+    return mat
 
 
-def _add_branch_segment(
-    bm: bmesh.types.BMesh,
-    p0: Vector,
-    p1: Vector,
-    r0: float,
-    r1: float,
-    segs: int = 6,
-) -> None:
+def _get_or_create_canopy_geo_group(leaf_proto: bpy.types.Object) -> bpy.types.NodeTree:
+    """Geometry Nodes modifier scattering dense leaf cards on canopy emitter faces while keeping bark trunk."""
+    existing = bpy.data.node_groups.get("GN_TreeCanopy")
+    if existing:
+        return existing
+
+    ng = bpy.data.node_groups.new(name="GN_TreeCanopy", type="GeometryNodeTree")
+    ng.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+
+    n_in = ng.nodes.new("NodeGroupInput")
+    n_out = ng.nodes.new("NodeGroupOutput")
+    join = ng.nodes.new("GeometryNodeJoinGeometry")
+
+    # Separate trunk (mat_index == 0) from canopy emitter (mat_index == 1)
+    mat_idx = ng.nodes.new("GeometryNodeInputMaterialIndex")
+    eq_bark = ng.nodes.new("FunctionNodeCompare")
+    eq_bark.data_type = "INT"
+    eq_bark.operation = "EQUAL"
+    eq_bark.inputs["B"].default_value = 0
+    ng.links.new(mat_idx.outputs["Material Index"], eq_bark.inputs["A"])
+
+    sep_bark = ng.nodes.new("GeometryNodeSeparateGeometry")
+    sep_bark.domain = "FACE"
+    ng.links.new(n_in.outputs["Geometry"], sep_bark.inputs["Geometry"])
+    ng.links.new(eq_bark.outputs["Result"], sep_bark.inputs["Selection"])
+
+    dist = ng.nodes.new("GeometryNodeDistributePointsOnFaces")
+    dist.distribute_method = "POISSON"
+    dist.inputs["Distance Min"].default_value = 0.55
+    dist.inputs["Density Max"].default_value = 3.2
+    ng.links.new(sep_bark.outputs["Inverted"], dist.inputs["Mesh"])
+
+    obj_info = ng.nodes.new("GeometryNodeObjectInfo")
+    obj_info.inputs["Object"].default_value = leaf_proto
+
+    rand_rot = ng.nodes.new("FunctionNodeRandomValue")
+    rand_rot.data_type = "FLOAT_VECTOR"
+    rand_rot.inputs["Min"].default_value = (-1.1, -1.1, 0.0)
+    rand_rot.inputs["Max"].default_value = (1.1, 1.1, 6.283)
+
+    rand_scale = ng.nodes.new("FunctionNodeRandomValue")
+    rand_scale.data_type = "FLOAT"
+    rand_scale.inputs["Min"].default_value = 1.0
+    rand_scale.inputs["Max"].default_value = 2.2
+
+    inst = ng.nodes.new("GeometryNodeInstanceOnPoints")
+    ng.links.new(dist.outputs["Points"], inst.inputs["Points"])
+    ng.links.new(obj_info.outputs["Geometry"], inst.inputs["Instance"])
+    ng.links.new(rand_rot.outputs["Value"], inst.inputs["Rotation"])
+    ng.links.new(rand_scale.outputs["Value"], inst.inputs["Scale"])
+
+    ng.links.new(sep_bark.outputs["Selection"], join.inputs["Geometry"])
+    ng.links.new(inst.outputs["Instances"], join.inputs["Geometry"])
+    ng.links.new(join.outputs["Geometry"], n_out.inputs["Geometry"])
+    return ng
+
+
+def _add_branch(bm: bmesh.types.BMesh, p0: Vector, p1: Vector, r0: float, r1: float, segs: int = 6) -> None:
     vec = p1 - p0
-    length = vec.length
-    if length < 0.05:
+    if vec.length < 0.05:
         return
     rot = vec.to_track_quat("Z", "Y").to_matrix().to_4x4()
-    mid = (p0 + p1) * 0.5
-    mat = Matrix.Translation(mid) @ rot
-    res = bmesh.ops.create_cone(
-        bm,
-        cap_ends=True,
-        cap_tris=False,
-        segments=segs,
-        radius1=r0,
-        radius2=r1,
-        depth=length,
-        matrix=mat,
-    )
-    vert_set = set(res["verts"])
+    mat = Matrix.Translation((p0 + p1) * 0.5) @ rot
+    res = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r0, radius2=r1, depth=vec.length, matrix=mat)
+    vset = set(res["verts"])
     for f in bm.faces:
-        if all(v in vert_set for v in f.verts):
+        if all(v in vset for v in f.verts):
             f.material_index = 0
 
 
-def _add_leaf_spray(bm: bmesh.types.BMesh, center: Vector, radius: float, rng: random.Random) -> None:
-    """Create organic pointed diamond leaf blades in natural clusters (no squares or spheres)."""
-    for _ in range(11):
-        ang_z = rng.uniform(0.0, math.tau)
-        ang_x = rng.uniform(-0.95, 0.95)
-        rot = Matrix.Rotation(ang_z, 4, "Z") @ Matrix.Rotation(ang_x, 4, "X")
-        off = Vector((
-            rng.uniform(-radius * 0.5, radius * 0.5),
-            rng.uniform(-radius * 0.5, radius * 0.5),
-            rng.uniform(-radius * 0.3, radius * 0.4),
-        ))
-        mat = Matrix.Translation(center + off) @ rot
-        lw = radius * rng.uniform(0.24, 0.38)
-        ll = radius * rng.uniform(0.45, 0.70)
-        v0 = bm.verts.new(mat @ Vector((0.0, -ll, 0.0)))
-        v1 = bm.verts.new(mat @ Vector((lw, 0.0, 0.04)))
-        v2 = bm.verts.new(mat @ Vector((0.0, ll, -0.05)))
-        v3 = bm.verts.new(mat @ Vector((-lw, 0.0, 0.04)))
-        f = bm.faces.new((v0, v1, v2, v3))
-        f.material_index = 1
-
-
-def _build_branching_tree_mesh(
-    name: str,
-    species: int,
-    seed: int,
-    m_bark: bpy.types.Material,
-    m_leaf: bpy.types.Material,
-) -> bpy.types.Mesh:
-    """Build a realistic branching tree archetype (trunk -> limbs -> twigs -> leaf sprays)."""
+def _build_tree_prototype(name: str, species: int, seed: int, m_bark: bpy.types.Material) -> bpy.types.Mesh:
+    """Build gnarled branching trunk + canopy emitter volume (replaced with leaf cards by Geometry Nodes)."""
     rng = random.Random(seed)
     bm = bmesh.new()
 
-    if species == 0:
-        # Wide Tropical Banyan Canopy
-        trunk_h = rng.uniform(4.2, 5.8)
-        limb_count = 5
-        spread = 3.8
-    elif species == 1:
-        # Tall Rainforest Emergent
-        trunk_h = rng.uniform(6.5, 8.5)
-        limb_count = 4
-        spread = 2.8
-    else:
-        # Gnarled Rooftop Cypress / Scrub
-        trunk_h = rng.uniform(3.2, 4.6)
-        limb_count = 4
-        spread = 2.4
+    trunk_h = (4.2, 6.8, 3.4)[species % 3]
+    limb_count = (5, 4, 4)[species % 3]
+    spread = (3.8, 2.9, 2.5)[species % 3]
 
-    p_base = Vector((0.0, 0.0, 0.0))
-    p_mid = Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), trunk_h * 0.55))
-    p_top = Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), trunk_h))
-    _add_branch_segment(bm, p_base, p_mid, 0.45, 0.30, segs=7)
-    _add_branch_segment(bm, p_mid, p_top, 0.30, 0.18, segs=6)
+    p0 = Vector((0.0, 0.0, 0.0))
+    p1 = Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), trunk_h * 0.52))
+    p2 = Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), trunk_h))
+    _add_branch(bm, p0, p1, 0.45, 0.28, 7)
+    _add_branch(bm, p1, p2, 0.28, 0.16, 6)
 
     for i in range(limb_count):
         ang = (math.tau * i) / limb_count + rng.uniform(-0.35, 0.35)
-        limb_dir = Vector((math.cos(ang) * spread, math.sin(ang) * spread, rng.uniform(1.8, 3.2)))
-        p_limb = p_top + limb_dir * 0.65
-        _add_branch_segment(bm, p_top, p_limb, 0.16, 0.08, segs=5)
-        _add_leaf_spray(bm, p_limb, rng.uniform(1.6, 2.3), rng)
-
-        # Secondary twigs + leaf clusters
+        p_limb = p2 + Vector((math.cos(ang) * spread * 0.7, math.sin(ang) * spread * 0.7, rng.uniform(1.4, 2.6)))
+        _add_branch(bm, p2, p_limb, 0.15, 0.07, 5)
         for sub in (-0.45, 0.45):
-            sub_ang = ang + sub
-            p_twig = p_limb + Vector((math.cos(sub_ang) * spread * 0.48, math.sin(sub_ang) * spread * 0.48, rng.uniform(0.7, 1.7)))
-            _add_branch_segment(bm, p_limb, p_twig, 0.08, 0.03, segs=4)
-            _add_leaf_spray(bm, p_twig, rng.uniform(1.4, 2.0), rng)
-
-    # Crown leaf spray
-    _add_leaf_spray(bm, p_top + Vector((0.0, 0.0, 1.5)), 2.2, rng)
+            p_twig = p_limb + Vector((math.cos(ang + sub) * spread * 0.45, math.sin(ang + sub) * spread * 0.45, rng.uniform(0.6, 1.4)))
+            _add_branch(bm, p_limb, p_twig, 0.07, 0.03, 4)
+            res = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.5, matrix=Matrix.Translation(p_twig))
+            vset = set(res["verts"])
+            for f in bm.faces:
+                if all(v in vset for v in f.verts):
+                    f.material_index = 1
 
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
     mesh.materials.append(m_bark)
-    mesh.materials.append(m_leaf)
+    mesh.materials.append(m_bark)  # Slot 1 replaced by GN leaf instances
     return mesh
 
 
@@ -162,62 +167,65 @@ def populate_vegetation(
     towers: list[dict[str, Any]],
     collection: bpy.types.Collection,
 ) -> list[bpy.types.Object]:
-    """Instance realistic branching trees on rooftops, ground jungle, and broken window bays."""
+    """Instance 3 branching tree species on rooftops, broken windows, and road medians."""
     rng = random.Random(int(scene_cfg["seed"]) + 101)
     veg_cfg = scene_cfg["vegetation"]
-    m_bark, m_leaf = _create_tree_materials()
+    m_bark = _create_bark_material()
+    leaf_proto = get_or_create_leaf_card_object(collection)
+    gn_canopy = _get_or_create_canopy_geo_group(leaf_proto)
 
     archetypes = [
-        _build_branching_tree_mesh(f"BranchTree_{sp}_{i}", sp, int(scene_cfg["seed"]) + sp * 31 + i, m_bark, m_leaf)
+        _build_tree_prototype(f"TreeProto_{sp}", sp, int(scene_cfg["seed"]) + sp * 37, m_bark)
         for sp in range(3)
-        for i in range(2)
     ]
 
     tree_objects: list[bpy.types.Object] = []
 
-    # 1. Dense Rooftop Forests
-    t_min = int(veg_cfg["rooftop_trees_min"]) + 2
-    t_max = int(veg_cfg["rooftop_trees_max"]) + 3
-    for t in towers:
-        count = rng.randint(t_min, t_max)
-        for k in range(count):
-            mesh = archetypes[(len(tree_objects) + k) % len(archetypes)]
-            ox = t["x"] + rng.uniform(-t["width"] * 0.30, t["width"] * 0.30)
-            oy = t["y"] + rng.uniform(-t["depth"] * 0.30, t["depth"] * 0.30)
-            obj = bpy.data.objects.new(f"RoofTree_{t['id']}_{k}", mesh)
-            obj.location = (ox, oy, t["rooftop_z"] - 0.3)
-            s = rng.uniform(0.85, 1.45)
-            obj.scale = (s, s, s * rng.uniform(0.9, 1.25))
-            obj.rotation_euler = (0.0, 0.0, rng.uniform(0.0, math.tau))
-            collection.objects.link(obj)
-            tree_objects.append(obj)
-
-    # 2. Vegetation growing directly out of broken skyscraper windows!
-    for t in towers:
-        bays = t.get("broken_bays", [])
-        for b_idx, (bx, by, bz, nx, ny) in enumerate(bays[:8]):
-            mesh = archetypes[(b_idx + 2) % len(archetypes)]
-            obj = bpy.data.objects.new(f"WinBush_{t['id']}_{b_idx}", mesh)
-            obj.location = (bx + nx * 0.8, by + ny * 0.8, bz)
-            s = rng.uniform(0.42, 0.72)
-            obj.scale = (s, s, s * 0.8)
-            # Tilt outward from facade
-            obj.rotation_euler = (-ny * 0.55, nx * 0.55, rng.uniform(0.0, math.tau))
-            collection.objects.link(obj)
-            tree_objects.append(obj)
-
-    # 3. Ground Jungle Canopy along streets & canyon
-    clusters = int(veg_cfg["ground_jungle_clusters"])
-    for c in range(clusters):
-        gx = rng.uniform(-115.0, 115.0)
-        gy = rng.uniform(-130.0, 130.0)
-        mesh = archetypes[c % len(archetypes)]
-        obj = bpy.data.objects.new(f"JungleTree_{c}", mesh)
-        obj.location = (gx, gy, 0.0)
-        s = rng.uniform(1.2, 2.3)
-        obj.scale = (s, s, s * rng.uniform(0.95, 1.3))
-        obj.rotation_euler = (0.0, 0.0, rng.uniform(0.0, math.tau))
+    def spawn_tree(name: str, mesh: bpy.types.Mesh, loc: tuple[float, float, float], scale: tuple[float, float, float], rot: tuple[float, float, float]) -> None:
+        obj = bpy.data.objects.new(name, mesh)
+        obj.location = loc
+        obj.scale = scale
+        obj.rotation_euler = rot
+        mod = obj.modifiers.new(name="CanopyLeaves", type="NODES")
+        mod.node_group = gn_canopy
         collection.objects.link(obj)
         tree_objects.append(obj)
+
+    # 1. Rooftop Forests
+    t_min = int(veg_cfg["rooftop_trees_min"]) + 2
+    t_max = int(veg_cfg["rooftop_trees_max"]) + 2
+    for t in towers:
+        for k in range(rng.randint(t_min, t_max)):
+            s = rng.uniform(0.85, 1.45)
+            spawn_tree(
+                f"RoofTree_{t['id']}_{k}",
+                archetypes[(len(tree_objects) + k) % 3],
+                (t["x"] + rng.uniform(-t["width"] * 0.28, t["width"] * 0.28), t["y"] + rng.uniform(-t["depth"] * 0.28, t["depth"] * 0.28), t["rooftop_z"] - 0.3),
+                (s, s, s * rng.uniform(0.9, 1.2)),
+                (0.0, 0.0, rng.uniform(0.0, math.tau)),
+            )
+
+    # 2. Bushes & saplings sprouting through broken windows
+    for t in towers:
+        for b_idx, (bx, by, bz, nx, ny) in enumerate(t.get("broken_bays", [])[:8]):
+            s = rng.uniform(0.42, 0.70)
+            spawn_tree(
+                f"WinBush_{t['id']}_{b_idx}",
+                archetypes[(b_idx + 1) % 3],
+                (bx + nx * 0.7, by + ny * 0.7, bz),
+                (s, s, s * 0.8),
+                (-ny * 0.5, nx * 0.5, rng.uniform(0.0, math.tau)),
+            )
+
+    # 3. Ground & Median Jungle Trees
+    for c in range(int(veg_cfg["ground_jungle_clusters"])):
+        s = rng.uniform(1.15, 2.2)
+        spawn_tree(
+            f"JungleTree_{c}",
+            archetypes[c % 3],
+            (rng.uniform(-110.0, 110.0), rng.uniform(-140.0, 140.0), 0.0),
+            (s, s, s * rng.uniform(0.95, 1.3)),
+            (0.0, 0.0, rng.uniform(0.0, math.tau)),
+        )
 
     return tree_objects

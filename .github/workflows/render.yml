@@ -9,9 +9,52 @@ on:
         default: PREVIEW
 
 jobs:
-  render-batch:
+  test-frame-720p:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Cache Blender 4.0.2 Linux binary
+        uses: actions/cache@v4
+        with:
+          path: blender_install
+          key: blender-4.0.2-linux-x64
+
+      - name: Set up cloud environment + CC0 Poly Haven assets
+        run: python scripts/setup_cloud.py
+
+      - name: Render single 1280x720 test frame (frame 30)
+        run: |
+          python scripts/render_frames.py \
+            --profile STANDARD \
+            --start-frame 30 --end-frame 30 \
+            --engine CYCLES
+
+      - name: Upload 720p test frame 30 & asset manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-frame-720p
+          path: |
+            output/frames/frame_0030.png
+            assets/asset_manifest.json
+
+  render-batch:
+    needs: test-frame-720p
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -37,7 +80,7 @@ jobs:
           path: blender_install
           key: blender-4.0.2-linux-x64
 
-      - name: Set up cloud environment (Blender + FFmpeg + Xvfb)
+      - name: Set up cloud environment + CC0 Poly Haven assets
         run: python scripts/setup_cloud.py
 
       - name: Render assigned frame slice

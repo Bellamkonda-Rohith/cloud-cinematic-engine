@@ -1,6 +1,6 @@
 {
   "default_profile": "PREVIEW",
-  "prefer_engine": "AUTO",
+  "prefer_engine": "CYCLES",
   "retry_attempts": 2,
   "checkpoint_file": "output/render_state.json",
   "frames_dir": "output/frames",
@@ -11,7 +11,7 @@
       "height": 360,
       "fps": 12,
       "duration_sec": 5,
-      "samples": 16,
+      "samples": 48,
       "batch_size": 15,
       "output_mp4": "output/lost_civilization_2099_preview.mp4"
     },
