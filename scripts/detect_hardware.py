@@ -70,7 +70,10 @@ def detect_hardware() -> dict[str, Any]:
     xvfb_bin = shutil.which("xvfb-run")
     has_display = bool(os.environ.get("DISPLAY"))
 
-    if has_gpu:
+    if has_gpu and not has_display:
+        recommended_engine = "CYCLES"
+        mode = "gpu_cycles_cuda"
+    elif has_gpu:
         recommended_engine = "BLENDER_EEVEE"
         mode = "gpu_eevee"
     elif xvfb_bin or has_display:
