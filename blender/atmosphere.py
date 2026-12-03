@@ -24,27 +24,27 @@ def setup_atmosphere(scene_cfg: dict[str, Any], collection: bpy.types.Collection
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
 
-    # Sky vertical gradient (warm misty horizon -> cool blue-grey clouds above)
+    # Sky vertical gradient (soft misty horizon -> moody overcast clouds above)
     sky_ramp = nt.nodes.new("ShaderNodeValToRGB")
     sky_ramp.color_ramp.elements[0].position = 0.0
-    sky_ramp.color_ramp.elements[0].color = (0.52, 0.58, 0.56, 1.0)
-    e_mid = sky_ramp.color_ramp.elements.new(0.25)
-    e_mid.color = (0.38, 0.49, 0.58, 1.0)
-    sky_ramp.color_ramp.elements[2].position = 0.70
-    sky_ramp.color_ramp.elements[2].color = (0.20, 0.30, 0.42, 1.0)
+    sky_ramp.color_ramp.elements[0].color = (0.36, 0.43, 0.44, 1.0)
+    e_mid = sky_ramp.color_ramp.elements.new(0.28)
+    e_mid.color = (0.24, 0.34, 0.42, 1.0)
+    sky_ramp.color_ramp.elements[2].position = 0.72
+    sky_ramp.color_ramp.elements[2].color = (0.12, 0.19, 0.28, 1.0)
 
     # Cloud breakup noise
     noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 4.2
+    noise.inputs["Scale"].default_value = 3.6
     noise.inputs["Detail"].default_value = 7.0
-    noise.inputs["Roughness"].default_value = 0.62
+    noise.inputs["Roughness"].default_value = 0.65
 
     mix = nt.nodes.new("ShaderNodeMixRGB")
     mix.blend_type = "SCREEN"
-    mix.inputs["Fac"].default_value = 0.28
-    mix.inputs["Color2"].default_value = (0.85, 0.88, 0.86, 1.0)
+    mix.inputs["Fac"].default_value = 0.25
+    mix.inputs["Color2"].default_value = (0.58, 0.64, 0.66, 1.0)
 
-    bg.inputs["Strength"].default_value = 2.4
+    bg.inputs["Strength"].default_value = 1.45
     nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
     nt.links.new(sep.outputs["Z"], sky_ramp.inputs["Fac"])
     nt.links.new(tc.outputs["Generated"], noise.inputs["Vector"])

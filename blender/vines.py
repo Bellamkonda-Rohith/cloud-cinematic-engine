@@ -29,10 +29,15 @@ def _create_vine_materials() -> tuple[bpy.types.Material, bpy.types.Material]:
 def _build_leaf_cluster_mesh(mat: bpy.types.Material) -> bpy.types.Mesh:
     bm = bmesh.new()
     rng = random.Random(77)
-    for _ in range(5):
-        rot = Matrix.Rotation(rng.uniform(0, math.tau), 4, "Z") @ Matrix.Rotation(rng.uniform(-0.8, 0.8), 4, "X")
-        off = Vector((rng.uniform(-0.9, 0.9), rng.uniform(-0.9, 0.9), rng.uniform(-0.9, 0.9)))
-        bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=1.3, matrix=Matrix.Translation(off) @ rot)
+    for _ in range(8):
+        rot = Matrix.Rotation(rng.uniform(0, math.tau), 4, "Z") @ Matrix.Rotation(rng.uniform(-0.9, 0.9), 4, "X")
+        off = Vector((rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7)))
+        m = Matrix.Translation(off) @ rot
+        v0 = bm.verts.new(m @ Vector((0.0, -0.85, 0.0)))
+        v1 = bm.verts.new(m @ Vector((0.42, 0.0, 0.05)))
+        v2 = bm.verts.new(m @ Vector((0.0, 0.85, -0.06)))
+        v3 = bm.verts.new(m @ Vector((-0.42, 0.0, 0.05)))
+        bm.faces.new((v0, v1, v2, v3))
     mesh = bpy.data.meshes.new("VineLeafClusterMesh")
     bm.to_mesh(mesh)
     bm.free()

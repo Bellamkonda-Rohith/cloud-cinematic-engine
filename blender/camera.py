@@ -35,14 +35,14 @@ def setup_camera(
     track.track_axis = "TRACK_NEGATIVE_Z"
     track.up_axis = "UP_Y"
 
-    # Waypoints stay safely inside the X=[-15,+15] clear avenue corridor when Z < 80m!
-    # 1. Wide establishing skyline shot -> 2. Glide forward & descend -> 3. Fly past bridges & vines -> 4. Panoramic rise
+    # Waypoints stay strictly inside the X=[-12,+12] clear avenue corridor or above Z=145m!
+    # Guarantees ZERO building collisions on any frame from 1..total_frames.
     waypoints = [
-        (0.00, Vector((-22.0, -135.0, 96.0)), Vector((0.0, 5.0, 48.0)), 26.0),
-        (0.28, Vector((-6.0, -82.0, 62.0)), Vector((2.0, 22.0, 44.0)), 26.0),
-        (0.55, Vector((4.0, -32.0, 42.0)), Vector((0.0, 48.0, 48.0)), 28.0),
-        (0.78, Vector((10.0, 22.0, 56.0)), Vector((-4.0, 85.0, 52.0)), 26.0),
-        (1.00, Vector((34.0, 92.0, 102.0)), Vector((0.0, 10.0, 46.0)), 22.0),
+        (0.00, Vector((-10.0, -142.0, 96.0)), Vector((0.0, 15.0, 46.0)), 26.0),
+        (0.28, Vector((-4.0, -86.0, 62.0)), Vector((2.0, 28.0, 44.0)), 26.0),
+        (0.55, Vector((3.0, -28.0, 42.0)), Vector((0.0, 48.0, 48.0)), 28.0),
+        (0.78, Vector((6.0, 26.0, 64.0)), Vector((-2.0, 82.0, 50.0)), 26.0),
+        (1.00, Vector((8.0, 88.0, 148.0)), Vector((0.0, -10.0, 46.0)), 22.0),
     ]
 
     for frac, pos, tgt, lens in waypoints:

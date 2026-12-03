@@ -78,24 +78,25 @@ def _add_branch_segment(
 
 
 def _add_leaf_spray(bm: bmesh.types.BMesh, center: Vector, radius: float, rng: random.Random) -> None:
-    """Create crossed organic diamond leaf-cluster planes (NOT spheres)."""
-    for _ in range(7):
+    """Create organic pointed diamond leaf blades in natural clusters (no squares or spheres)."""
+    for _ in range(11):
         ang_z = rng.uniform(0.0, math.tau)
-        ang_x = rng.uniform(-0.85, 0.85)
+        ang_x = rng.uniform(-0.95, 0.95)
         rot = Matrix.Rotation(ang_z, 4, "Z") @ Matrix.Rotation(ang_x, 4, "X")
-        off = Vector((rng.uniform(-radius * 0.4, radius * 0.4), rng.uniform(-radius * 0.4, radius * 0.4), rng.uniform(-radius * 0.25, radius * 0.35)))
+        off = Vector((
+            rng.uniform(-radius * 0.5, radius * 0.5),
+            rng.uniform(-radius * 0.5, radius * 0.5),
+            rng.uniform(-radius * 0.3, radius * 0.4),
+        ))
         mat = Matrix.Translation(center + off) @ rot
-        res = bmesh.ops.create_grid(
-            bm,
-            x_segments=1,
-            y_segments=1,
-            size=radius * rng.uniform(0.65, 1.05),
-            matrix=mat,
-        )
-        vert_set = set(res["verts"])
-        for f in bm.faces:
-            if all(v in vert_set for v in f.verts):
-                f.material_index = 1
+        lw = radius * rng.uniform(0.24, 0.38)
+        ll = radius * rng.uniform(0.45, 0.70)
+        v0 = bm.verts.new(mat @ Vector((0.0, -ll, 0.0)))
+        v1 = bm.verts.new(mat @ Vector((lw, 0.0, 0.04)))
+        v2 = bm.verts.new(mat @ Vector((0.0, ll, -0.05)))
+        v3 = bm.verts.new(mat @ Vector((-lw, 0.0, 0.04)))
+        f = bm.faces.new((v0, v1, v2, v3))
+        f.material_index = 1
 
 
 def _build_branching_tree_mesh(

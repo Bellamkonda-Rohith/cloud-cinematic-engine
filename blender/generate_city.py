@@ -67,7 +67,7 @@ def configure_render_settings(render_cfg: dict, profile_name: str, engine_overri
         scene.view_settings.look = "Medium High Contrast"
     except Exception:
         pass
-    scene.view_settings.exposure = 0.45
+    scene.view_settings.exposure = 0.05
 
     # Ensure Cycles addon is enabled so CYCLES engine & CUDA GPU settings are always configurable
     try:
